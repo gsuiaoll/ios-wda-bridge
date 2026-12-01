@@ -173,3 +173,87 @@ Python text mode raises `UnicodeDecodeError`. Capture bytes and decode with
 
 Re-run `phone-harness fix-input` (SideTap) or re-sign/reinstall WDA with
 Sideloadly. The phone must be **unlocked** during the install step.
+
+## 12. The iPhone cannot open `http://<pc-ip>:8765/` (file transfer)
+
+**Symptom**
+
+- Safari on the phone shows "Safari cannot open the page because the server
+  stopped responding" (or just spins forever).
+- The PC-side server log shows **zero** requests — the phone's packets never
+  arrive, they are dropped before the process sees them.
+- `curl http://127.0.0.1:8765/` works fine on the PC.
+
+**Cause**
+
+Windows Firewall inbound allow rules are matched against the **exact exe path**
+of the listening process. A rule created for the base interpreter
+
+```
+C:\Users\<you>\AppData\Local\Programs\Python\Python312\python.exe
+```
+
+does **not** apply to a copy of `python.exe` inside a virtualenv
+(`C:\Users\<you>\.venvs\<env>\Scripts\python.exe`), even though both are
+"python". The venv listener is silently blocked. A second trap: the USB
+tethering adapter is often classified as a **Public** network, so rules scoped
+to Private only still block it.
+
+Diagnosis:
+
+```powershell
+Get-NetFirewallRule -DisplayName '*python*' |
+  Select-Object DisplayName, Direction, Action, Profile, Enabled
+Get-NetFirewallRule -DisplayName '*python*' |
+  Get-NetFirewallApplicationFilter | Select-Object Program
+Get-NetConnectionProfile | Select-Object InterfaceAlias, NetworkCategory
+```
+
+**Fix (no admin needed)**
+
+Serve the files with an interpreter that already has an allow rule — the base
+Python, not the venv one:
+
+```bat
+"C:\Users\<you>\AppData\Local\Programs\Python\Python312\python.exe" ^
+  -m http.server 8765 --bind 0.0.0.0
+```
+
+or use the helper, which prints every LAN URL to try:
+
+```bat
+python examples\serve_photos.py .\photos
+```
+
+**Fix (with admin)** — add a rule for the real exe on the real profiles:
+
+```bat
+netsh advfirewall firewall add rule name="python-http-dev" ^
+  dir=in action=allow program="C:\path\to\python.exe" ^
+  protocol=TCP localport=8765 profile=private,public
+```
+
+Once TCP gets through, the iPhone flow is: open the directory listing in
+Safari → long-press the image → 儲存到照片 / **Save to Photos**. Drive the
+long-press with `WDAClient.touch_and_hold` (see #13).
+
+## 13. Long-press does not open the iOS context menu
+
+Synthesizing `pointerDown` → `pause(1200ms)` → `pointerUp` via W3C actions
+does **not** trigger iOS's context menu — the synthesized hold is too smooth,
+menus don't appear. Use WDA's dedicated endpoint instead:
+
+```python
+wda.touch_and_hold(x, y, duration=1.5)   # POST /session/{sid}/wda/touchAndHold
+```
+
+That opens Safari's image menu (`分享`, `儲存到照片`, `拷貝`, …); a normal
+`tap` on the menu item completes the save.
+
+Two practical notes:
+
+- Tapping a thumbnail in an app's photo picker right after the picker opens
+  can be swallowed while the sheet is still animating — wait ~1s or retry
+  once.
+- When a system keyboard is up, in-page buttons move; take a fresh screenshot
+  before computing the tap point.

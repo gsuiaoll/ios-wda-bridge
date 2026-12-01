@@ -128,6 +128,20 @@ class WDAClient:
         }
         return self._request("POST", f"/session/{sid}/actions", payload)
 
+    def touch_and_hold(self, x, y, duration=1.5):
+        """Long-press at (x, y) points.
+
+        Uses WDA's ``/wda/touchAndHold`` endpoint. A W3C pointerDown + pause of
+        the same length does NOT open iOS context menus (e.g. Safari's "Save to
+        Photos") — the synthesized hold is too smooth. This endpoint does.
+        """
+        sid = self.session()
+        return self._request(
+            "POST",
+            f"/session/{sid}/wda/touchAndHold",
+            {"x": x, "y": y, "duration": duration},
+        )
+
     def keys(self, text):
         """Type Unicode text. Passes one character at a time (WDA expects a list)."""
         sid = self.session()

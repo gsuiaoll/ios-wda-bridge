@@ -81,6 +81,7 @@ from wda_bridge import WDAClient
 wda = WDAClient()                 # http://127.0.0.1:8100
 wda.tap(200, 400)                 # points, not pixels
 wda.swipe(200, 700, 200, 250)     # scroll up
+wda.touch_and_hold(200, 400)      # long-press (opens iOS context menus)
 wda.keys("hello")                 # type text
 wda.press_button("home")
 wda.screenshot("screen.png")
@@ -103,6 +104,8 @@ Every entry below happened in production on a real Windows 11 + iPhone setup:
 | `x509: certificate signed by unknown authority` (gs.apple.com) | Apple Root CA not in the Windows store; `ios image auto` fails | DDI is often already mounted on iOS 27; verify with the screenshot service instead of importing a CA |
 | WDA session/actions time out; screenshots still work | WDA waits for the app to be idle ("quiescence") before gestures; auto-refreshing pages never go idle, and one timed-out gesture wedges the session | Create the session with `shouldWaitForQuiescence: false`; if already wedged, restart `runwda` and recreate forwards |
 | `POST /wda/tap/0` → 404 | Removed from modern WDA | Use W3C `POST /session/{id}/actions` pointer gestures |
+| Phone can't open the PC's `http.server`; server log shows no requests | Windows Firewall rules match the **exact exe path** — the venv `python.exe` is a different file from the base one, and USB tethering is a Public network | Serve with an allowed interpreter, or add a rule for the real exe (`docs/TROUBLESHOOTING.md` §12) |
+| Long-press never opens the iOS context menu ("Save to Photos") | A W3C pointerDown + pause is too smooth for iOS long-press detection | `WDAClient.touch_and_hold()` → `/wda/touchAndHold` |
 | PowerShell reports the script "is disabled on this system" | Execution policy | `powershell -ExecutionPolicy Bypass -File script.ps1` |
 
 More detail: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
@@ -114,6 +117,7 @@ wda_bridge/client.py   W3C WebDriver client for WDA (stdlib only)
 wda_bridge/goios.py    thin wrappers around go-ios (tunnel/forward/runwda/launch)
 scripts/*.ps1          Windows PowerShell helpers
 examples/demo.py       CLI demo: shot / tap / swipe / keys / button
+examples/serve_photos.py  serve a folder so the iPhone can save images into Photos
 docs/TROUBLESHOOTING.md  the full post-mortem
 ```
 
