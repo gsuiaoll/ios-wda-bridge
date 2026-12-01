@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ios-wda-bridge"
+version = "0.1.0"
+description = "Control a USB-connected iPhone from Windows via go-ios and a sideloaded WebDriverAgent"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "MIT" }
+authors = [{ name = "gsuiaoll" }]
+keywords = ["ios", "iphone", "wda", "webdriveragent", "go-ios", "automation", "windows"]
+classifiers = [
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Software Development :: Testing",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/gsuiaoll/ios-wda-bridge"
+
+[tool.setuptools]
+packages = ["wda_bridge"]
